@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>리디 추천 리스트 메이커</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root{
+    --blue:#1f8ce6; --blue-d:#1677c7; --bg:#f3f5f8; --card:#fff; --line:#e3e7ed;
+    --text:#222; --sub:#7a828d; --chip:#eef5fc; --chip-t:#1f6fb8; --danger:#e64a4a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;font-size:14px}
+  header{background:var(--blue);color:#fff;padding:14px 24px;display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap}
+  header h1{margin:0;font-size:18px}
+  header small{opacity:.85}
+  main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px;padding:20px 24px;align-items:start}
+  @media (max-width:1000px){main{grid-template-columns:minmax(0,1fr)}}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .panel h2{margin:0 0 12px;font-size:16px;display:flex;align-items:center;gap:8px}
+  .panel h2 .count{font-size:12px;color:var(--sub);font-weight:normal}
+  input[type=text],input:not([type]),textarea,select{font:inherit;border:1px solid var(--line);border-radius:8px;padding:8px 10px;outline:none;background:#fff}
+  input:focus,textarea:focus,select:focus{border-color:var(--blue)}
+  button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px}
+  button:hover{border-color:var(--blue);color:var(--blue)}
+  button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+  button.primary:hover{background:var(--blue-d);color:#fff}
+  button:disabled{opacity:.5;cursor:default}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .grow{flex:1}
+  .muted{color:var(--sub);font-size:12px}
+  .hidden{display:none!important}
+
+  /* search */
+  #searchForm{display:flex;gap:8px}
+  #searchForm input{flex:1}
+  .notice{background:#fff8e6;border:1px solid #f3dc9b;border-radius:10px;padding:12px;margin-top:12px;font-size:13px;line-height:1.6}
+  .notice ol{margin:6px 0 8px;padding-left:20px}
+  .notice textarea{width:100%;height:60px;margin-top:6px;font-size:12px}
+  .status{margin-top:10px;font-size:13px;color:var(--sub)}
+  .status.err{color:var(--danger)}
+  #results{margin-top:12px;display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 260px);overflow:auto;padding-right:4px}
+  .res{display:flex;gap:10px;border:1px solid var(--line);border-radius:10px;padding:8px;align-items:flex-start}
+  .res img{width:62px;height:90px;object-fit:cover;border-radius:4px;background:#eee;flex:none}
+  .res .info{flex:1;min-width:0}
+  .res .t{font-weight:700;font-size:14px;line-height:1.35}
+  .res .a{color:var(--sub);font-size:12px;margin-top:2px}
+  .res .g{font-size:12px;margin-top:3px;color:#444}
+  .res .tg{margin-top:4px;font-size:11px;color:var(--chip-t);line-height:1.5}
+  .badge{display:inline-block;font-size:10px;font-weight:700;border-radius:4px;padding:1px 5px;margin-right:4px;vertical-align:1px}
+  .b19{background:#ffe3e3;color:#d33}
+  .bmd{background:#e7f8ec;color:#178a3c}
+  .res button{flex:none;align-self:center}
+
+  /* list editor */
+  .listhead{display:flex;gap:8px;margin-bottom:12px}
+  .listhead input{flex:1;min-width:0;font-weight:700}
+  .listhead button{white-space:nowrap}
+  #list{display:flex;flex-direction:column;gap:12px}
+  .item{display:flex;gap:14px;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff;position:relative}
+  .item .thumb{width:104px;flex:none}
+  .item .thumb img{width:104px;height:150px;object-fit:cover;border-radius:6px;background:#eee;display:block}
+  .item .body{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+  .tags{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+  .chip{display:inline-flex;align-items:center;background:var(--chip);color:var(--chip-t);border-radius:999px;font-size:12px;padding:2px 4px 2px 9px}
+  .chip .tx{outline:none;min-width:8px}
+  .chip .tx:before{content:"#"}
+  .chip .tx:focus{background:#fff;border-radius:4px}
+  .chip .x{border:0;background:none;padding:0 4px;color:#8aa9c8;font-size:13px;line-height:1}
+  .chip .x:hover{color:var(--danger)}
+  .addtag{font-size:12px;padding:2px 9px;border-radius:999px;border-style:dashed}
+  .tagpanel{border:1px dashed var(--line);border-radius:8px;padding:8px;display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+  .opt{font-size:12px;padding:2px 9px;border-radius:999px;background:#f5f6f8}
+  .opt.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+  .tagpanel input{font-size:12px;padding:4px 8px;width:130px}
+  .ttl{font-size:18px;font-weight:800;line-height:1.35;word-break:keep-all}
+  .ttl .au{font-size:13px;font-weight:500;color:var(--sub)}
+  .item textarea{width:100%;min-height:64px;resize:vertical;line-height:1.5}
+  .ctrl{display:flex;flex-direction:column;gap:4px}
+  .ctrl button{padding:3px 8px;font-size:12px}
+  .ctrl .del:hover{color:var(--danger);border-color:var(--danger)}
+  .empty{color:var(--sub);text-align:center;padding:30px 0;border:1px dashed var(--line);border-radius:12px}
+  details.manual{margin-top:14px}
+  details.manual summary{cursor:pointer;color:var(--sub);font-size:13px}
+  .manualform{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+  .manualform .full{grid-column:1/-1}
+
+  /* export */
+  .export{margin-top:16px}
+  .layoutpick{display:grid;grid-template-columns:repeat(3,34px);gap:4px}
+  .layoutpick div{width:34px;height:34px;border:1px solid var(--line);border-radius:5px;background:#fafbfc;cursor:pointer}
+  .layoutpick div.on{background:var(--blue);border-color:var(--blue)}
+  .layoutpick div.hov{background:#cfe5f8}
+  #previewWrap{margin-top:12px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+  #preview{width:100%;height:600px;border:0;display:block}
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:99}
+  .toast.show{opacity:.92}
+
+  /* image share */
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg button{border:0;border-radius:0;font-size:13px}
+  .seg button+button{border-left:1px solid var(--line)}
+  .seg button.on{background:var(--blue);color:#fff}
+  .shotgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:12px}
+  .shot{border:1px solid var(--line);border-radius:8px;padding:6px;background:#fafbfc}
+  .shot img{width:100%;display:block;border-radius:4px}
+  .shot .row{margin-top:6px;justify-content:flex-end}
+  .shot .row button{padding:4px 10px;font-size:12px}
+
+  /* mobile */
+  @media (max-width:640px){
+    header{padding:12px 14px}
+    header h1{font-size:16px}
+    main{padding:12px;gap:12px}
+    .panel{padding:12px}
+    input[type=text],input:not([type]),textarea,select{font-size:16px} /* iOS 확대 방지 */
+    button{padding:9px 12px}
+    #results{max-height:60vh}
+    .item{gap:10px;padding:10px}
+    .item .thumb,.item .thumb img{width:72px}
+    .item .thumb img{height:104px}
+    .ttl{font-size:16px}
+    .ctrl button{padding:6px 9px}
+    .tagpanel input{width:100%}
+    .manualform{grid-template-columns:1fr}
+    .export .grow{flex-basis:100%}
+    #preview{height:480px}
+    .shotgrid{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>📚 리디 추천 리스트 메이커</h1>
+  <small>검색 → 추가 → 태그/추천글 편집 → HTML 저장 · 이미지로 공유</small>
+</header>
+
+<main>
+  <!-- ===== 검색 ===== -->
+  <section class="panel">
+    <h2>1. 리디북스 검색</h2>
+    <form id="searchForm">
+      <input id="kw" type="text" placeholder="제목, 작가, 키워드 입력" autocomplete="off">
+      <button class="primary" type="submit">검색</button>
+    </form>
+
+    <div id="fallback" class="notice hidden">
+      <b>리디 검색 결과는 이 페이지로 바로 가져올 수 없어서, 아래 3단계로 옮겨 와야 해요.</b>
+      <ol>
+        <li><button type="button" id="openApi">리디 검색 결과 열기 ↗</button><br>새 탭에 알아보기 힘든 글자가 가득 나와요. 정상이에요!</li>
+        <li>그 화면의 글자를 <b>전체 선택 → 복사</b>해 주세요.<br>
+          <span class="muted">PC: Ctrl+A → Ctrl+C · 휴대폰: 글자를 길게 누르고 ‘전체 선택’ → ‘복사’</span></li>
+        <li>이 페이지로 돌아와 <button type="button" id="pasteBtn" class="primary">📋 붙여넣기</button> 를 누르면 끝!</li>
+      </ol>
+      <details id="pasteManual">
+        <summary class="muted" style="cursor:pointer">붙여넣기 버튼이 안 될 때</summary>
+        <textarea id="pasteBox" placeholder="이 칸을 길게 누르거나 클릭한 뒤 붙여넣기 (Ctrl+V)"></textarea>
+      </details>
+      <div class="muted" style="margin-top:6px">다음부터는 검색 버튼을 누르면 바로 새 탭이 열려요.
+        <a href="#" id="toggleProxy">고급 설정 (개발자용)</a></div>
+      <div id="proxyRow" class="row hidden" style="margin-top:6px">
+        <input id="proxyInput" class="grow" type="text" placeholder="중계 서버 주소 예) https://my-worker.example.workers.dev/?url={url}">
+        <button type="button" id="proxySave">저장</button>
+      </div>
+    </div>
+
+    <div id="status" class="status"></div>
+    <div id="results"></div>
+    <div class="row" style="margin-top:8px"><button id="moreBtn" class="hidden" type="button">결과 더보기</button></div>
+
+    <details class="manual">
+      <summary>검색이 안 되는 작품은 직접 추가</summary>
+      <div class="manualform">
+        <input id="mTitle" placeholder="제목 *">
+        <input id="mAuthor" placeholder="작가">
+        <input id="mGenre" placeholder="장르">
+        <input id="mThumb" placeholder="썸네일 이미지 URL">
+        <input id="mTags" class="full" placeholder="태그 (쉼표로 구분)">
+        <input id="mLink" class="full" placeholder="작품 링크 (예: https://ridibooks.com/books/123456)">
+        <button id="mAdd" class="full" type="button">목록에 추가</button>
+      </div>
+    </details>
+  </section>
+
+  <!-- ===== 목록 ===== -->
+  <section>
+    <div class="panel">
+      <h2>2. 추천 목록 <span class="count" id="count"></span></h2>
+      <div class="listhead">
+        <input id="listTitle" type="text" placeholder="리스트 제목 (예: 12월 마크다운 추천작)">
+        <button id="clearAll" type="button">전체 삭제</button>
+      </div>
+      <div class="listhead">
+        <input id="maker" type="text" placeholder="만든 사람 아이디 (예: @my_id) — HTML·이미지 하단에 표시돼요" autocomplete="off">
+      </div>
+      <div id="list"></div>
+    </div>
+
+    <div class="panel export">
+      <h2>3. HTML로 저장</h2>
+      <div class="row" style="gap:18px;align-items:flex-start">
+        <div>
+          <div class="muted" style="margin-bottom:6px">배열 선택 (행×열)</div>
+          <div class="layoutpick" id="layoutPick"></div>
+        </div>
+        <div class="grow">
+          <div style="font-size:15px;font-weight:700" id="layoutLabel"></div>
+          <div class="muted" id="layoutInfo" style="margin:4px 0 10px"></div>
+          <div class="row">
+            <button id="btnPreview" type="button">미리보기</button>
+            <button id="btnOpen" type="button">새 탭에서 열기</button>
+            <button id="btnSave" class="primary" type="button">HTML 파일 저장</button>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <label class="muted"><input type="checkbox" id="optLink" checked> 썸네일 클릭 시 리디 작품 페이지로 이동</label>
+          </div>
+          <div class="row" style="margin-top:4px">
+            <label class="muted">저장한 HTML 다시 불러오기: <input type="file" id="importFile" accept=".html,.htm,.json"></label>
+          </div>
+        </div>
+      </div>
+      <div id="previewWrap" class="hidden"><iframe id="preview" title="미리보기"></iframe></div>
+    </div>
+
+    <div class="panel export">
+      <h2>4. 이미지로 공유 (X/트위터)</h2>
+      <div class="muted" style="margin-bottom:10px">위에서 고른 배열(행×열)대로 한 장에 담아요. 작품이 더 많으면 여러 장으로 나뉘어요. (X 게시물 하나에 최대 4장)</div>
+      <div class="row">
+        <div class="seg" id="sizePick">
+          <button type="button" data-size="wide">1600×900 (16:9)</button>
+          <button type="button" data-size="tall">1080×1350 (4:5)</button>
+        </div>
+        <button id="btnShot" class="primary" type="button">이미지 만들기</button>
+      </div>
+      <div id="shotStatus" class="status"></div>
+      <div id="shots" class="shotgrid"></div>
+      <div id="shotActions" class="row hidden" style="margin-top:10px">
+        <button id="btnShotSave" type="button">이미지 모두 저장</button>
+        <button id="btnShareX" class="primary" type="button">X(트위터)로 공유</button>
+      </div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const STORE_KEY = 'ridiMdList.v1';
+const API = (kw, start) => `https://search-api.ridibooks.com/search?keyword=${encodeURIComponent(kw)}&where=book&site=ridi-store&what=base&start=${start}`;
+const COVER = id => `https://img.ridicdn.net/cover/${id}/large`;
+const BOOK_URL = id => `https://ridibooks.com/books/${id}`;
+// 추천 태그로 쓰기엔 부적절한 메타 태그 (기본 선택에서 제외)
+const META_TAG = /^(평점|리뷰|별점|\d+권|\d+만원|단행본|완결|연재|무료|기다리면|해외소설|국내소설|\d+화|e북|웹툰|웹소설|대여|\d{4}년|전권)/;
+
+/* ---------------- state ---------------- */
+let state = { title:'', maker:'', items:[], rows:2, cols:2, link:true, proxy:'', shotSize:'wide' };
+try { Object.assign(state, JSON.parse(localStorage.getItem(STORE_KEY) || '{}')); } catch(e){}
+const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(e){} markShotsStale(); };
+const proxyUrl = url => state.proxy.includes('{url}') ? state.proxy.replace('{url}', encodeURIComponent(url)) : state.proxy + encodeURIComponent(url);
+const isTouch = matchMedia('(pointer:coarse)').matches;
+const footerText = () => state.maker.trim() ? `made by ${state.maker.trim()}` : 'made with 리디 추천 리스트 메이커';
+const fileBase = () => (state.title.trim() || '리디_마크다운_추천').replace(/[\\/:*?"<>|]/g, '_');
+function downloadBlob(blob, name){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+let results = [], lastKw = '', nextStart = 0, total = 0, pendingAppend = false;
+let manualMode = sessionStorage.getItem('ridiManual') === '1';
+
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('show'),1800); }
+function setStatus(msg, err){ const s=$('#status'); s.textContent=msg||''; s.classList.toggle('err', !!err); }
+
+/* ---------------- search ---------------- */
+async function tryFetch(url){
+  const candidates = [url];
+  if (state.proxy) candidates.push(proxyUrl(url));
+  for (const u of candidates){
+    try {
+      const r = await fetch(u, {credentials:'omit'});
+      if (!r.ok) continue;
+      const data = parseResponse(await r.text());
+      if (data) return data;
+    } catch(e){ /* CORS 등 */ }
+  }
+  return null;
+}
+
+function parseResponse(text){
+  if (!text) return null;
+  const a = text.indexOf('{'), b = text.lastIndexOf('}');
+  if (a < 0 || b <= a) return null;
+  try {
+    const j = JSON.parse(text.slice(a, b+1));
+    return Array.isArray(j.books) ? j : null;
+  } catch(e){ return null; }
+}
+
+function showFallback(){
+  manualMode = true; sessionStorage.setItem('ridiManual','1');
+  $('#fallback').classList.remove('hidden');
+}
+function openApiTab(append){
+  pendingAppend = !!append;
+  window.open(API(lastKw, append ? nextStart : 0), '_blank');
+  setStatus(`새 탭에서 전체 선택 → 복사한 뒤, 여기서 “📋 붙여넣기” 버튼을 누르세요. (“${lastKw}”)`);
+}
+
+async function search(append){
+  if (!lastKw) return;
+  if (manualMode && !state.proxy){ showFallback(); openApiTab(append); return; }
+  setStatus('검색 중…');
+  const data = await tryFetch(API(lastKw, append ? nextStart : 0));
+  if (data){ applyData(data, append); return; }
+  showFallback();
+  pendingAppend = !!append;
+  setStatus('검색 결과를 바로 가져오지 못했어요. 위 노란 상자의 1~3단계를 따라 주세요.', true);
+}
+
+function applyData(data, append){
+  const books = data.books.map(normalizeBook);
+  results = append ? results.concat(books) : books;
+  total = data.total || results.length;
+  nextStart = (append ? nextStart : 0) + data.books.length;
+  setStatus(`${lastKw ? `“${lastKw}” ` : ''}검색결과 ${total.toLocaleString()}건 중 ${results.length}건 표시`);
+  $('#moreBtn').classList.toggle('hidden', !(nextStart < total && data.books.length > 0));
+  $('#pasteBox').value = '';
+  renderResults();
+}
+
+function normalizeBook(b){
+  const genre = b.parent_category_name || b.category_name || '';
+  const tags = (b.tags_info || []).map(t => t.tag_name).filter(Boolean);
+  const md = (b.events_info || []).some(e => /마크다운|markdown/i.test(e.event_name || ''));
+  return {
+    b_id: String(b.b_id), title: b.title || b.web_title_title || '', author: b.author || '',
+    genre, subGenre: b.category_name || '', tags, adult: b.age_limit >= 19, markdown: md,
+    thumb: COVER(b.b_id), link: BOOK_URL(b.b_id)
+  };
+}
+
+function renderResults(){
+  const box = $('#results');
+  if (!results.length){ box.innerHTML = '<div class="muted">검색 결과가 없습니다.</div>'; return; }
+  const added = new Set(state.items.map(i => i.b_id));
+  box.innerHTML = results.map((b,i) => `
+    <div class="res">
+      <img src="${esc(b.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">
+      <div class="info">
+        <div class="t">${b.adult?'<span class="badge b19">19</span>':''}${b.markdown?'<span class="badge bmd">마크다운</span>':''}${esc(b.title)}</div>
+        <div class="a">${esc(b.author)}</div>
+        <div class="g">${esc(b.genre)}${b.subGenre && b.subGenre!==b.genre ? ' · '+esc(b.subGenre) : ''}</div>
+        <div class="tg">${b.tags.slice(0,10).map(t=>'#'+esc(t)).join(' ')}</div>
+      </div>
+      <button type="button" data-add="${i}" ${added.has(b.b_id)?'disabled':''}>${added.has(b.b_id)?'추가됨':'+ 추가'}</button>
+    </div>`).join('');
+}
+
+$('#searchForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const kw = $('#kw').value.trim();
+  if (!kw) return;
+  lastKw = kw; nextStart = 0;
+  search(false);
+});
+$('#moreBtn').addEventListener('click', () => search(true));
+$('#openApi').addEventListener('click', () => { if(!lastKw){ lastKw=$('#kw').value.trim(); } if(!lastKw){ toast('검색어를 먼저 입력하세요'); return; } openApiTab(pendingAppend); });
+$('#results').addEventListener('click', e => {
+  const btn = e.target.closest('[data-add]'); if (!btn) return;
+  addItem(results[+btn.dataset.add]);
+});
+
+function handlePastedText(text){
+  const data = parseResponse(text);
+  if (!data){ setStatus('복사한 내용에서 검색 결과를 찾지 못했어요. 새 탭에서 “전체 선택” 후 복사했는지 확인해 주세요.', true); return false; }
+  applyData(data, pendingAppend); pendingAppend = false;
+  toast('검색결과를 불러왔어요');
+  return true;
+}
+$('#pasteBox').addEventListener('input', e => { if (e.target.value.trim()) handlePastedText(e.target.value); });
+document.addEventListener('paste', e => {
+  const tgt = e.target;
+  if (tgt.id === 'pasteBox') return; // input 이벤트에서 처리
+  const text = (e.clipboardData || window.clipboardData).getData('text');
+  if (!text || !text.includes('"books"')) return;
+  if ((tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.isContentEditable)) e.preventDefault();
+  handlePastedText(text);
+});
+$('#toggleProxy').addEventListener('click', e => { e.preventDefault(); $('#proxyRow').classList.toggle('hidden'); $('#proxyInput').value = state.proxy || ''; });
+$('#proxySave').addEventListener('click', () => { state.proxy = $('#proxyInput').value.trim(); save(); toast(state.proxy ? '저장했어요' : '해제했어요'); });
+$('#pasteBtn').addEventListener('click', async () => {
+  let text = '';
+  try { text = await navigator.clipboard.readText(); }
+  catch(e){
+    $('#pasteManual').open = true; $('#pasteBox').focus();
+    toast('이 브라우저에선 버튼이 안 돼요. 아래 칸에 직접 붙여넣어 주세요');
+    return;
+  }
+  if (!text.trim()) return toast('복사된 내용이 없어요. 새 탭에서 먼저 복사해 주세요');
+  handlePastedText(text);
+});
+if (manualMode) $('#fallback').classList.remove('hidden');
+
+/* ---------------- list ---------------- */
+function defaultTags(tags){ return tags.filter(t => !META_TAG.test(t)).slice(0,3); }
+
+function addItem(b){
+  if (b.b_id && state.items.some(i => i.b_id === b.b_id)){ toast('이미 추가된 작품이에요'); return; }
+  state.items.push({
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
+    b_id: b.b_id || '', title: b.title, author: b.author, genre: b.genre || '',
+    thumb: b.thumb || '', link: b.link || '', allTags: b.tags || [], tags: defaultTags(b.tags || []),
+    comment: '', adult: !!b.adult
+  });
+  save(); renderList(); renderResults(); toast(`“${b.title}” 추가됨`);
+}
+
+function renderList(){
+  $('#count').textContent = state.items.length ? `${state.items.length}작품` : '';
+  const list = $('#list');
+  if (!state.items.length){ list.innerHTML = '<div class="empty">왼쪽에서 작품을 검색해 추가하세요.</div>'; updateLayoutInfo(); return; }
+  list.innerHTML = state.items.map((it, idx) => `
+    <div class="item" data-id="${it.id}">
+      <div class="thumb">${it.thumb ? `<img src="${esc(it.thumb)}" alt="" referrerpolicy="no-referrer">` : '<img alt="">'}</div>
+      <div class="body">
+        <div class="tags">
+          ${it.tags.map((t,ti) => `<span class="chip"><span class="tx" contenteditable="true" spellcheck="false" data-tag="${ti}">${esc(t)}</span><button class="x" type="button" data-rmtag="${ti}" title="태그 삭제">×</button></span>`).join('')}
+          <button class="addtag" type="button" data-toggle-tags>${it._open ? '닫기' : '＋ 태그'}</button>
+        </div>
+        <div class="tagpanel ${it._open ? '' : 'hidden'}">
+          ${[...new Set([it.genre, ...it.allTags].filter(Boolean))].map(t => `<button type="button" class="opt ${it.tags.includes(t)?'on':''}" data-opt="${esc(t)}">#${esc(t)}</button>`).join('')}
+          <input type="text" placeholder="직접 입력 후 Enter" data-newtag>
+        </div>
+        <div class="ttl">${esc(it.title)}<span class="au"> / ${esc(it.author || '작가 미상')}</span></div>
+        <textarea data-comment placeholder="추천 글귀를 입력하세요">${esc(it.comment)}</textarea>
+      </div>
+      <div class="ctrl">
+        <button type="button" data-move="-1" ${idx===0?'disabled':''} title="위로">▲</button>
+        <button type="button" data-move="1" ${idx===state.items.length-1?'disabled':''} title="아래로">▼</button>
+        <button type="button" class="del" data-del title="삭제">✕</button>
+      </div>
+    </div>`).join('');
+  updateLayoutInfo();
+}
+const itemOf = el => { const card = el.closest('.item'); return card && state.items.find(i => i.id === card.dataset.id); };
+
+$('#list').addEventListener('click', e => {
+  const t = e.target, it = itemOf(t); if (!it) return;
+  if (t.closest('[data-rmtag]')){ it.tags.splice(+t.closest('[data-rmtag]').dataset.rmtag, 1); }
+  else if (t.closest('[data-toggle-tags]')){ it._open = !it._open; }
+  else if (t.closest('[data-opt]')){
+    const v = t.closest('[data-opt]').dataset.opt, k = it.tags.indexOf(v);
+    k >= 0 ? it.tags.splice(k,1) : it.tags.push(v);
+  }
+  else if (t.closest('[data-move]')){
+    const d = +t.closest('[data-move]').dataset.move, i = state.items.indexOf(it), j = i + d;
+    if (j < 0 || j >= state.items.length) return;
+    [state.items[i], state.items[j]] = [state.items[j], state.items[i]];
+  }
+  else if (t.closest('[data-del]')){ state.items.splice(state.items.indexOf(it),1); renderResults(); }
+  else return;
+  save(); renderList();
+});
+$('#list').addEventListener('input', e => {
+  const it = itemOf(e.target); if (!it) return;
+  if (e.target.matches('[data-comment]')){ it.comment = e.target.value; save(); }
+});
+$('#list').addEventListener('keydown', e => {
+  if (e.target.matches('.tx') && e.key === 'Enter'){ e.preventDefault(); e.target.blur(); }
+  if (e.target.matches('[data-newtag]') && e.key === 'Enter'){
+    e.preventDefault();
+    const it = itemOf(e.target), v = e.target.value.trim().replace(/^#+/, '');
+    if (v && !it.tags.includes(v)){ it.tags.push(v); if (!it.allTags.includes(v)) it.allTags.push(v); save(); renderList();
+      const inp = document.querySelector(`.item[data-id="${it.id}"] [data-newtag]`); inp && inp.focus(); }
+  }
+});
+$('#list').addEventListener('focusout', e => {
+  if (!e.target.matches('.tx')) return;
+  const it = itemOf(e.target), i = +e.target.dataset.tag;
+  const v = e.target.textContent.trim().replace(/^#+/, '');
+  if (!v){ it.tags.splice(i,1); save(); setTimeout(renderList, 0); }
+  else { it.tags[i] = v; if (e.target.textContent !== v) e.target.textContent = v; save(); }
+});
+$('#listTitle').value = state.title || '';
+$('#listTitle').addEventListener('input', e => { state.title = e.target.value; save(); });
+$('#maker').value = state.maker || '';
+$('#maker').addEventListener('input', e => { state.maker = e.target.value; save(); });
+$('#clearAll').addEventListener('click', () => {
+  if (!state.items.length || !confirm('목록을 모두 삭제할까요?')) return;
+  state.items = []; save(); renderList(); renderResults();
+});
+
+/* 직접 추가 */
+$('#mAdd').addEventListener('click', () => {
+  const title = $('#mTitle').value.trim(); if (!title){ toast('제목을 입력하세요'); return; }
+  const link = $('#mLink').value.trim();
+  const idm = link.match(/books\/(\d+)/);
+  const b_id = idm ? idm[1] : '';
+  addItem({ b_id, title, author: $('#mAuthor').value.trim(), genre: $('#mGenre').value.trim(),
+    thumb: $('#mThumb').value.trim() || (b_id ? COVER(b_id) : ''), link,
+    tags: $('#mTags').value.split(',').map(s => s.trim().replace(/^#+/,'')).filter(Boolean) });
+  const it = state.items[state.items.length-1];
+  if (it && it.title === title) { it.tags = it.allTags.slice(); save(); renderList(); }
+  ['#mTitle','#mAuthor','#mGenre','#mThumb','#mTags','#mLink'].forEach(s => $(s).value = '');
+});
+
+/* ---------------- export ---------------- */
+const pick = $('#layoutPick');
+for (let r = 1; r <= 3; r++) for (let c = 1; c <= 3; c++){
+  const d = document.createElement('div'); d.dataset.r = r; d.dataset.c = c; d.title = `${r}×${c}`; pick.appendChild(d);
+}
+function paintPick(hr, hc){
+  pick.querySelectorAll('div').forEach(d => {
+    const r = +d.dataset.r, c = +d.dataset.c;
+    d.classList.toggle('on', r <= state.rows && c <= state.cols && !hr);
+    d.classList.toggle('hov', !!hr && r <= hr && c <= hc);
+  });
+}
+pick.addEventListener('mouseover', e => { const d = e.target.closest('[data-r]'); if (d) paintPick(+d.dataset.r, +d.dataset.c); });
+pick.addEventListener('mouseleave', () => paintPick());
+pick.addEventListener('click', e => {
+  const d = e.target.closest('[data-r]'); if (!d) return;
+  state.rows = +d.dataset.r; state.cols = +d.dataset.c; save(); paintPick(); updateLayoutInfo();
+  if (!$('#previewWrap').classList.contains('hidden')) showPreview();
+});
+function updateLayoutInfo(){
+  const per = state.rows * state.cols, n = state.items.length, pages = Math.max(1, Math.ceil(n / per));
+  $('#layoutLabel').textContent = `${state.rows}×${state.cols} 배열 (페이지당 ${per}작품)`;
+  $('#layoutInfo').textContent = n ? `현재 ${n}작품 → ${pages}페이지로 저장됩니다.` : '목록에 작품을 추가하세요.';
+}
+$('#optLink').checked = state.link !== false;
+$('#optLink').addEventListener('change', e => { state.link = e.target.checked; save(); });
+
+function buildExport(){
+  const { rows, cols } = state, per = rows * cols;
+  const items = state.items, pages = [];
+  for (let i = 0; i < items.length; i += per) pages.push(items.slice(i, i + per));
+  const width = {1:560, 2:960, 3:1340}[cols];
+  const thumbW = cols === 1 ? 130 : 112;
+  const title = state.title.trim() || '리디 마크다운 추천작';
+  const card = it => {
+    const img = it.thumb ? `<img src="${esc(it.thumb)}" alt="${esc(it.title)}" referrerpolicy="no-referrer">` : '<div class="noimg"></div>';
+    const thumb = state.link && it.link ? `<a href="${esc(it.link)}" target="_blank" rel="noopener">${img}</a>` : img;
+    return `<article class="card">
+  <div class="th">${thumb}</div>
+  <div class="bd">
+    ${it.tags.length ? `<div class="tags">${it.tags.map(t => `<span>#${esc(t)}</span>`).join('')}</div>` : ''}
+    <h3>${esc(it.title)}<small> / ${esc(it.author || '작가 미상')}</small></h3>
+    ${it.comment.trim() ? `<p>${esc(it.comment.trim())}</p>` : ''}
+  </div>
+</article>`;
+  };
+  const data = JSON.stringify({ title: state.title, maker: state.maker, rows, cols, items: items.map(({_open, ...r}) => r) }).replace(/</g, '\\u003c');
+  return `<!DOCTYPE html>
+<html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef1f5;font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:#1d2228}
+.page{width:${width}px;max-width:100%;margin:28px auto;background:#fff;border-radius:18px;padding:26px 26px 18px;box-shadow:0 4px 18px rgba(20,40,80,.08)}
+.page>header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 2px 18px;border-bottom:2px solid #1f8ce6;padding-bottom:12px}
+.page>header h1{margin:0;font-size:${cols===1?22:26}px;font-weight:800;letter-spacing:-.02em}
+.page>header span{color:#1f8ce6;font-weight:700;font-size:13px;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(${cols},1fr);gap:14px}
+.card{display:flex;gap:14px;background:#f8fafc;border:1px solid #e4e9ef;border-radius:14px;padding:14px}
+.th{flex:none;width:${thumbW}px}
+.th img,.th .noimg{width:${thumbW}px;aspect-ratio:7/10;object-fit:cover;border-radius:6px;display:block;background:#dfe4ea;box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.bd{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.tags{display:flex;flex-wrap:wrap;gap:4px}
+.tags span{background:#e3f0fc;color:#1a6cb3;font-size:11.5px;font-weight:600;border-radius:999px;padding:2px 8px}
+h3{margin:2px 0 0;font-size:17px;font-weight:800;line-height:1.35;word-break:keep-all;letter-spacing:-.01em}
+h3 small{font-size:12.5px;font-weight:500;color:#7a838e}
+p{margin:2px 0 0;font-size:13.5px;line-height:1.6;color:#39414b;white-space:pre-wrap;word-break:break-all}
+footer{text-align:right;color:#a0a7b0;font-size:11px;margin-top:12px}
+${cols === 3 ? `@media (max-width:1000px){.grid{grid-template-columns:repeat(2,1fr)}}` : ''}
+@media (max-width:640px){
+.page{margin:0 0 12px;border-radius:0;padding:18px 14px 14px}
+.page>header{flex-wrap:wrap}
+.page>header h1{font-size:20px}
+.grid{grid-template-columns:1fr}
+.th{width:90px}.th img,.th .noimg{width:90px}
+}
+@media print{body{background:#fff}.page{box-shadow:none;break-after:page;margin:0 auto}}
+</style></head><body>
+${(pages.length ? pages : [[]]).map((pg, pi) => `<section class="page">
+<header><h1>${esc(title)}</h1>${pages.length > 1 ? `<span>${pi+1}/${pages.length}</span>` : ''}</header>
+<div class="grid">
+${pg.map(card).join('\n')}
+</div>
+<footer>${esc(footerText())}</footer>
+</section>`).join('\n')}
+<script type="application/json" id="ridi-md-data">${data}<\/script>
+</body></html>`;
+}
+
+function showPreview(){
+  $('#previewWrap').classList.remove('hidden');
+  $('#preview').srcdoc = buildExport();
+}
+$('#btnPreview').addEventListener('click', () => { if (!state.items.length) return toast('목록이 비어 있어요'); showPreview(); });
+$('#btnOpen').addEventListener('click', () => {
+  if (!state.items.length) return toast('목록이 비어 있어요');
+  const url = URL.createObjectURL(new Blob([buildExport()], {type:'text/html'}));
+  window.open(url, '_blank'); setTimeout(() => URL.revokeObjectURL(url), 60000);
+});
+$('#btnSave').addEventListener('click', () => {
+  if (!state.items.length) return toast('목록이 비어 있어요');
+  downloadBlob(new Blob([buildExport()], {type:'text/html'}), `${fileBase()}_${state.rows}x${state.cols}.html`);
+  toast('HTML 파일을 저장했어요');
+});
+$('#importFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const text = await f.text(); e.target.value = '';
+  let obj = null;
+  const m = text.match(/<script type="application\/json" id="ridi-md-data">([\s\S]*?)<\/script>/);
+  try { obj = JSON.parse(m ? m[1] : text); } catch(err){}
+  if (!obj || !Array.isArray(obj.items)) return toast('불러올 수 있는 목록이 없어요');
+  if (state.items.length && !confirm('현재 목록을 불러온 목록으로 바꿀까요?')) return;
+  state.title = obj.title || ''; state.items = obj.items; state.rows = obj.rows || 2; state.cols = obj.cols || 2;
+  if (obj.maker != null) state.maker = obj.maker;
+  $('#listTitle').value = state.title; $('#maker').value = state.maker || ''; save(); renderList(); renderResults(); paintPick(); toast('목록을 불러왔어요');
+});
+
+/* ---------------- image share ---------------- */
+const IMG_SIZES = { wide:[1600,900], tall:[1080,1350] };
+const FONT = '"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif';
+const font = (w, px) => `${w} ${Math.round(px)}px ${FONT}`;
+let shots = []; // {blob, url, name}
+let shotsFresh = false;
+
+function setShotStatus(msg, err){ const s=$('#shotStatus'); s.textContent=msg||''; s.classList.toggle('err', !!err); }
+function markShotsStale(){
+  if (!shotsFresh) return;
+  shotsFresh = false;
+  setShotStatus('목록·배열이 바뀌었어요. “이미지 만들기”를 다시 누르면 반영돼요.');
+}
+function paintSize(){ document.querySelectorAll('#sizePick [data-size]').forEach(b => b.classList.toggle('on', b.dataset.size === state.shotSize)); }
+$('#sizePick').addEventListener('click', e => {
+  const b = e.target.closest('[data-size]'); if (!b) return;
+  state.shotSize = b.dataset.size; save(); paintSize();
+});
+
+function loadImg(src){
+  return new Promise(res => {
+    const im = new Image();
+    im.crossOrigin = 'anonymous'; im.referrerPolicy = 'no-referrer';
+    im.onload = () => res(im); im.onerror = () => res(null);
+    im.src = src;
+  });
+}
+// 리디 표지 서버는 CORS 헤더가 없어서 캔버스에 직접 그릴 수 없음 → CORS 허용 이미지 프록시(wsrv.nl) 경유
+async function loadCover(url){
+  if (!url) return null;
+  const tries = /^https?:/i.test(url) ? [`https://wsrv.nl/?url=${encodeURIComponent(url)}`, url] : [url];
+  if (state.proxy && /^https?:/i.test(url)) tries.push(proxyUrl(url));
+  for (const u of tries){ const im = await loadImg(u); if (im) return im; }
+  return null;
+}
+async function loadFonts(){
+  if (!document.fonts) return;
+  try {
+    await Promise.race([
+      Promise.all([400,500,600,700,800].map(w => document.fonts.load(font(w, 20), '가A#'))),
+      new Promise(r => setTimeout(r, 4000))
+    ]);
+  } catch(e){}
+}
+
+function rrect(ctx, x, y, w, h, r){
+  r = Math.min(r, w/2, h/2);
+  ctx.beginPath();
+  ctx.moveTo(x+r, y); ctx.arcTo(x+w, y, x+w, y+h, r); ctx.arcTo(x+w, y+h, x, y+h, r);
+  ctx.arcTo(x, y+h, x, y, r); ctx.arcTo(x, y, x+w, y, r); ctx.closePath();
+}
+function fitText(ctx, s, w){
+  if (ctx.measureText(s).width <= w) return s;
+  while (s && ctx.measureText(s + '…').width > w) s = s.slice(0, -1);
+  return s.replace(/\s+$/, '') + '…';
+}
+// text에서 maxW에 들어가는 한 줄을 떼어냄 → [line, rest | null]
+function takeLine(ctx, text, maxW){
+  const nl = text.indexOf('\n');
+  const para = nl >= 0 ? text.slice(0, nl) : text;
+  const after = nl >= 0 ? text.slice(nl + 1) : null;
+  if (ctx.measureText(para).width <= maxW) return [para, after];
+  let lo = 1, hi = para.length;
+  while (lo < hi){ const m = (lo + hi + 1) >> 1; if (ctx.measureText(para.slice(0, m)).width <= maxW) lo = m; else hi = m - 1; }
+  let cut = lo;
+  const sp = para.lastIndexOf(' ', cut);
+  if (sp > cut * 0.5) cut = sp; // 가능하면 띄어쓰기에서 줄바꿈
+  const rest = para.slice(cut).replace(/^ +/, '') + (after != null ? '\n' + after : '');
+  return [para.slice(0, cut).replace(/\s+$/, ''), rest];
+}
+// 여러 줄 그리기. widthAt(y) → {x, w}. 다음 y 반환
+function flow(ctx, text, y, widthAt, lineH, maxY, maxLines){
+  let rest = text, n = 0;
+  while (rest != null && y + lineH <= maxY + 0.5 && n < maxLines){
+    const { x, w } = widthAt(y);
+    let [line, r] = takeLine(ctx, rest, w);
+    const last = r != null && (y + 2 * lineH > maxY + 0.5 || n + 1 >= maxLines);
+    if (last) line = fitText(ctx, line + '…', w);
+    ctx.fillText(line, x, y + (lineH - parseFloat(ctx.font.match(/(\d+)px/)[1])) / 2);
+    y += lineH; n++; rest = last ? null : r;
+  }
+  return y;
+}
+
+function drawCover(ctx, img, x, y, w, h, r, s){
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,.16)'; ctx.shadowBlur = 10 * s; ctx.shadowOffsetY = 3 * s;
+  rrect(ctx, x, y, w, h, r); ctx.fillStyle = '#dfe4ea'; ctx.fill();
+  ctx.restore();
+  if (!img) return;
+  ctx.save(); rrect(ctx, x, y, w, h, r); ctx.clip();
+  const sc = Math.max(w / img.width, h / img.height), iw = img.width * sc, ih = img.height * sc;
+  ctx.drawImage(img, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih);
+  ctx.restore();
+}
+
+function drawCard(ctx, it, img, x, y, w, h){
+  const s = Math.max(0.7, Math.min(1.8, w / 360, h / 290));
+  rrect(ctx, x, y, w, h, 16 * s); ctx.fillStyle = '#f8fafc'; ctx.fill();
+  ctx.lineWidth = Math.max(1, s); ctx.strokeStyle = '#e4e9ef'; ctx.stroke();
+  const pad = 16 * s;
+  let coverH = h - 2 * pad, coverW = coverH * 0.7;
+  if (coverW > w * 0.38){ coverW = w * 0.38; coverH = coverW / 0.7; }
+  drawCover(ctx, img, x + pad, y + pad, coverW, coverH, 8 * s, s);
+  const tx = x + pad + coverW + pad * 0.9, tw = x + w - pad - tx;
+  const coverBottom = y + pad + coverH + 8 * s, maxY = y + h - pad;
+  const widthAt = yy => yy < coverBottom ? { x: tx, w: tw } : { x: x + pad, w: w - 2 * pad };
+  let cy = y + pad;
+
+  // tags
+  if (it.tags.length){
+    const fs = 14 * s, ph = 26 * s, pp = 10 * s, pg = 6 * s;
+    ctx.font = font(600, fs); ctx.textBaseline = 'middle';
+    let px = tx, row = 0;
+    for (const t of it.tags){
+      const label = '#' + t, pw = Math.min(ctx.measureText(label).width + 2 * pp, tw);
+      if (px > tx && px + pw > tx + tw){ if (++row >= 2) break; px = tx; cy += ph + pg; }
+      rrect(ctx, px, cy, pw, ph, ph / 2); ctx.fillStyle = '#e3f0fc'; ctx.fill();
+      ctx.fillStyle = '#1a6cb3'; ctx.fillText(fitText(ctx, label, pw - 2 * pp + 1), px + pp, cy + ph / 2 + s);
+      px += pw + pg;
+    }
+    ctx.textBaseline = 'top';
+    cy += ph + 10 * s;
+  }
+  // title / author
+  ctx.font = font(800, 22 * s); ctx.fillStyle = '#1d2228';
+  cy = flow(ctx, it.title, cy, widthAt, 22 * s * 1.32, maxY, 3);
+  ctx.font = font(500, 15 * s); ctx.fillStyle = '#7a838e';
+  cy = flow(ctx, it.author || '작가 미상', cy + 2 * s, widthAt, 15 * s * 1.45, maxY, 1);
+  // comment
+  const cm = (it.comment || '').trim();
+  if (cm){
+    ctx.font = font(400, 16 * s); ctx.fillStyle = '#39414b';
+    flow(ctx, cm, cy + 8 * s, widthAt, 16 * s * 1.55, maxY, 99);
+  }
+}
+
+function drawPage(items, pi, pn, covers){
+  const [W, H] = IMG_SIZES[state.shotSize] || IMG_SIZES.wide;
+  const { rows, cols } = state;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d'); ctx.textBaseline = 'top';
+  const G = Math.min(W, H) / 900;
+  ctx.fillStyle = '#eef1f5'; ctx.fillRect(0, 0, W, H);
+  const M = 28 * G;
+  rrect(ctx, M, M, W - 2 * M, H - 2 * M, 24 * G); ctx.fillStyle = '#fff'; ctx.fill();
+  const P = M + 34 * G, iw = W - 2 * P;
+
+  // header
+  const label = pn > 1 ? `${pi + 1}/${pn}` : '';
+  ctx.font = font(700, 22 * G); ctx.fillStyle = '#1f8ce6'; ctx.textAlign = 'right';
+  const lw = ctx.measureText(label).width;
+  ctx.fillText(label, W - P, P + 14 * G);
+  ctx.textAlign = 'left'; ctx.font = font(800, 40 * G); ctx.fillStyle = '#1d2228';
+  ctx.fillText(fitText(ctx, state.title.trim() || '리디 마크다운 추천작', iw - lw - 24 * G), P, P);
+  ctx.fillStyle = '#1f8ce6'; ctx.fillRect(P, P + 58 * G, iw, 3 * G);
+
+  // footer
+  ctx.font = font(500, 18 * G); ctx.fillStyle = '#a0a7b0'; ctx.textAlign = 'right';
+  ctx.fillText(fitText(ctx, footerText(), iw), W - P, H - P - 8 * G);
+  ctx.textAlign = 'left';
+
+  // grid
+  const gap = 18 * G, gy = P + 85 * G, gb = H - P - 22 * G;
+  const cw = (iw - gap * (cols - 1)) / cols, ch = (gb - gy - gap * (rows - 1)) / rows;
+  items.forEach((it, k) => {
+    const r = Math.floor(k / cols), c = k % cols;
+    drawCard(ctx, it, covers.get(it.id), P + c * (cw + gap), gy + r * (ch + gap), cw, ch);
+  });
+  return cv;
+}
+
+async function makeShots(){
+  if (!state.items.length) return toast('목록이 비어 있어요');
+  const btn = $('#btnShot'); btn.disabled = true;
+  setShotStatus('표지를 불러오고 이미지를 만드는 중…');
+  try {
+    await loadFonts();
+    const per = state.rows * state.cols, pages = [];
+    for (let i = 0; i < state.items.length; i += per) pages.push(state.items.slice(i, i + per));
+    const covers = new Map(await Promise.all(state.items.map(async it => [it.id, await loadCover(it.thumb)])));
+    const [W, H] = IMG_SIZES[state.shotSize] || IMG_SIZES.wide;
+    shots.forEach(s => URL.revokeObjectURL(s.url));
+    shots = [];
+    for (let p = 0; p < pages.length; p++){
+      const cv = drawPage(pages[p], p, pages.length, covers);
+      const blob = await new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('PNG 변환 실패')), 'image/png'));
+      shots.push({ blob, url: URL.createObjectURL(blob), name: `${fileBase()}_${W}x${H}${pages.length > 1 ? '_' + (p + 1) : ''}.png` });
+    }
+    renderShots();
+    shotsFresh = true;
+    const miss = state.items.filter(it => it.thumb && !covers.get(it.id)).length;
+    setShotStatus(`${W}×${H} 이미지 ${shots.length}장 완성` +
+      (shots.length > 4 ? ' · X에는 한 게시물에 4장까지 올라가요.' : '') +
+      (miss ? ` · 표지 ${miss}개를 불러오지 못해 빈칸으로 표시했어요.` : ''));
+  } catch(e){
+    setShotStatus('이미지를 만들지 못했어요: ' + (e && e.message || e), true);
+  } finally { btn.disabled = false; }
+}
+function renderShots(){
+  const canCopy = !!(navigator.clipboard && window.ClipboardItem);
+  $('#shots').innerHTML = shots.map((s, i) => `
+    <div class="shot">
+      <img src="${s.url}" alt="공유 이미지 ${i + 1}">
+      <div class="row">
+        ${canCopy && !isTouch ? `<button type="button" data-copy="${i}">복사</button>` : ''}
+        <button type="button" data-dl="${i}">저장</button>
+      </div>
+    </div>`).join('');
+  $('#shotActions').classList.toggle('hidden', !shots.length);
+}
+$('#btnShot').addEventListener('click', makeShots);
+$('#shots').addEventListener('click', async e => {
+  const dl = e.target.closest('[data-dl]'), cp = e.target.closest('[data-copy]');
+  if (dl){ const s = shots[+dl.dataset.dl]; downloadBlob(s.blob, s.name); }
+  if (cp){
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': shots[+cp.dataset.copy].blob })]); toast('이미지를 복사했어요. X 글쓰기 창에 붙여넣으세요'); }
+    catch(err){ toast('복사하지 못했어요. “저장”을 이용해 주세요'); }
+  }
+});
+$('#btnShotSave').addEventListener('click', () => {
+  shots.forEach((s, i) => setTimeout(() => downloadBlob(s.blob, s.name), i * 300));
+  toast(`이미지 ${shots.length}장을 저장했어요`);
+});
+$('#btnShareX').addEventListener('click', () => {
+  if (!shots.length) return toast('먼저 “이미지 만들기”를 눌러 주세요');
+  const text = `${state.title.trim() || '리디 마크다운 추천작'}\n#리디북스 #마크다운`;
+  const files = shots.slice(0, 4).map(s => new File([s.blob], s.name, { type: 'image/png' }));
+  // 모바일: 공유 시트로 이미지째 X 앱에 전달
+  if (isTouch && navigator.canShare && navigator.canShare({ files })){
+    navigator.share({ files, text }).catch(() => {});
+    return;
+  }
+  // PC: X 웹 인텐트는 이미지 첨부를 지원하지 않음 → 이미지 저장 + 글쓰기 창 열기
+  window.open('https://x.com/intent/post?text=' + encodeURIComponent(text), '_blank', 'noopener');
+  shots.slice(0, 4).forEach((s, i) => setTimeout(() => downloadBlob(s.blob, s.name), i * 300));
+  toast('이미지를 저장했어요. 열린 X 창에 첨부(또는 붙여넣기)해 주세요');
+});
+
+paintPick(); renderList(); paintSize();
+if (!isTouch) $('#kw').focus();
+})();
+</script>
+</body>
+</html>
